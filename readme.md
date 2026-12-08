@@ -41,6 +41,22 @@ their merge-ref caches cannot warm `master` or other pull requests. After a succ
 and Maven may still download missing or updated artifacts (including container distributions).
 The cache does not include Docker images or build outputs.
 
+## GitHub Actions dependency vulnerability scan
+
+The OWASP Dependency-Check workflow scans Maven dependencies, including transitive and
+test-scope dependencies, and uploads its reports as a workflow artifact. Add the NVD API
+key as the repository secret `NVD_API_KEY`. Secrets are not available to pull requests
+from forks, so those scans run without a key and NVD updates can be much slower.
+The workflow disables the Sonatype OSS Index analyzer to avoid requiring its credentials;
+NVD analysis remains enabled, but OSS Index-specific findings are not included.
+
+The workflow restores and saves the Maven dependencies and wrapper distribution, using
+the same success and partial-cache strategy as CI. It also restores the latest eligible
+Dependency-Check data cache and saves it after a scan, including a failed scan unless
+the job is cancelled. GitHub cache ref restrictions, expiration, and eviction apply;
+the first scan may need a full NVD download. The scan uses the POM's existing
+configuration, which does not fail the build based on the CVSS scores found.
+
 ## Set up in Jenkins
 
 The continuous integration pipeline requires that a credential with id `deors-docker-hub`
