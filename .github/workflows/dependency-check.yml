@@ -1,0 +1,56 @@
+name: OWASP Dependency Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-check:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 8
+      uses: actions/setup-java@v4
+      with:
+        java-version: '8'
+        distribution: 'temurin'
+
+    - name: Restore Dependency-Check data
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.dependency-check-data
+        key: dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Scan Maven dependencies
+      env:
+        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      run: >-
+        ./mvnw org.owasp:dependency-check-maven:check
+        -DdataDirectory="$HOME/.dependency-check-data"
+        -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+        -DskipTestScope=false
+
+    - name: Save Dependency-Check data
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.dependency-check-data
+        key: dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Upload Dependency-Check reports
+      uses: actions/upload-artifact@v4.6.2
+      with:
+        name: dependency-check-reports
+        path: target/dependency-check-report.*
+        if-no-files-found: error
