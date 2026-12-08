@@ -42,7 +42,7 @@
         <hsqldb.version>2.5.2</hsqldb.version>
         <mysql.version>8.0.33</mysql.version>
         <postgresql.version>42.7.12</postgresql.version>
-        <testcontainers.version>1.20.6</testcontainers.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
 
         <junit.version>4.13.1</junit.version>
         <easymock.version>4.1</easymock.version>
