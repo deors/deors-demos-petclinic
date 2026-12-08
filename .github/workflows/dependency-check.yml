@@ -58,6 +58,7 @@ jobs:
         -DdataDirectory="$HOME/.dependency-check-data"
         -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
         -DskipTestScope=false
+        -DossindexAnalyzerEnabled=false
 
     - name: Save Dependency-Check data
       if: ${{ !cancelled() }}

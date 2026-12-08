@@ -47,6 +47,8 @@ The OWASP Dependency-Check workflow scans Maven dependencies, including transiti
 test-scope dependencies, and uploads its reports as a workflow artifact. Add the NVD API
 key as the repository secret `NVD_API_KEY`. Secrets are not available to pull requests
 from forks, so those scans run without a key and NVD updates can be much slower.
+The workflow disables the Sonatype OSS Index analyzer to avoid requiring its credentials;
+NVD analysis remains enabled, but OSS Index-specific findings are not included.
 
 The workflow restores and saves the Maven dependencies and wrapper distribution, using
 the same success and partial-cache strategy as CI. It also restores the latest eligible
