@@ -25,6 +25,19 @@ jobs:
         java-version: '8'
         distribution: 'temurin'
 
+    - name: Restore Maven cache
+      id: maven-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-success-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-success-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-partial-
+
     - name: Restore Dependency-Check data
       uses: actions/cache/restore@v4
       with:
@@ -33,7 +46,11 @@ jobs:
         restore-keys: |
           dependency-check-${{ runner.os }}-${{ runner.arch }}-
 
+    - name: Initialize Maven wrapper
+      run: ./mvnw --version
+
     - name: Scan Maven dependencies
+      id: scan
       env:
         NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       run: >-
@@ -43,10 +60,37 @@ jobs:
         -DskipTestScope=false
 
     - name: Save Dependency-Check data
+      if: ${{ !cancelled() }}
       uses: actions/cache/save@v4
       with:
         path: ~/.dependency-check-data
         key: dependency-check-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Remove incomplete Maven downloads
+      id: prepare-cache
+      if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') && steps.maven-cache.outputs.cache-hit != 'true' }}
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          find "$HOME/.m2/repository" -type f \( -name '*.lastUpdated' -o -name '*.part' -o -name '*.part.lock' \) -delete
+        fi
+
+    - name: Save successful Maven cache
+      if: ${{ success() && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: ${{ steps.maven-cache.outputs.cache-primary-key }}
+
+    - name: Save partial Maven cache
+      if: ${{ failure() && steps.scan.outcome == 'failure' && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Upload Dependency-Check reports
       uses: actions/upload-artifact@v4.6.2

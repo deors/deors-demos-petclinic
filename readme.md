@@ -48,10 +48,12 @@ test-scope dependencies, and uploads its reports as a workflow artifact. Add the
 key as the repository secret `NVD_API_KEY`. Secrets are not available to pull requests
 from forks, so those scans run without a key and NVD updates can be much slower.
 
-The workflow restores the latest eligible Dependency-Check data cache and saves updated
-data after a successful scan. GitHub cache ref restrictions, expiration, and eviction
-also apply here; the first scan may need a full NVD download. The scan uses the POM's
-existing configuration, which does not fail the build based on the CVSS scores found.
+The workflow restores and saves the Maven dependencies and wrapper distribution, using
+the same success and partial-cache strategy as CI. It also restores the latest eligible
+Dependency-Check data cache and saves it after a scan, including a failed scan unless
+the job is cancelled. GitHub cache ref restrictions, expiration, and eviction apply;
+the first scan may need a full NVD download. The scan uses the POM's existing
+configuration, which does not fail the build based on the CVSS scores found.
 
 ## Set up in Jenkins
 
