@@ -27,7 +27,49 @@ jobs:
       with:
         java-version: '8'
         distribution: 'temurin'
-        cache: 'maven'
+
+    - name: Restore Maven cache
+      id: maven-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-success-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-success-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-partial-
+
+    - name: Initialize Maven wrapper
+      run: ./mvnw --version
 
     - name: Maven Verify
+      id: verify
       run: ./mvnw verify -P cargo-${{ matrix.server }},selenium-tests,jmeter-tests
+
+    - name: Remove incomplete Maven downloads
+      id: prepare-cache
+      if: ${{ !cancelled() && (steps.verify.outcome == 'success' || steps.verify.outcome == 'failure') && steps.maven-cache.outputs.cache-hit != 'true' }}
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          find "$HOME/.m2/repository" -type f \( -name '*.lastUpdated' -o -name '*.part' -o -name '*.part.lock' \) -delete
+        fi
+
+    - name: Save successful Maven cache
+      if: ${{ success() && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: ${{ steps.maven-cache.outputs.cache-primary-key }}
+
+    - name: Save partial Maven cache
+      if: ${{ failure() && steps.verify.outcome == 'failure' && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
