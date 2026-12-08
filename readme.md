@@ -23,6 +23,24 @@ ownerId, and threads) can be configured via Maven properties (e.g., `-Djmeter.ta
 - Dependency vulnerability scan with OWASP Dependency Check.
 - Quality analysis with SonarQube, including gathering results from the other tools.
 
+## GitHub Actions Maven cache
+
+CI caches the Maven repository and wrapper distribution separately for each server profile.
+The first run for a profile can be cold; concurrent runs for the same profile and key can
+still race to save an immutable cache. A successful verify saves the normal cache. A failed
+verify can save a separate partial cache, which a later run can restore and complete; failed
+download markers and partial files are removed before saving. If the wrapper cannot
+initialize, no partial cache is saved.
+Changes to a POM or wrapper properties use a new key and can restore an older cache as a
+starting point. Cache entries can also expire or be evicted.
+
+GitHub scopes caches by ref: pull requests can restore eligible base-branch caches, but
+their merge-ref caches cannot warm `master` or other pull requests. After a successful
+`master` run, check a subsequent eligible run's **Restore Maven cache** logs for
+`Cache restored from key` and the matching server key. A fallback cache is not an exact hit,
+and Maven may still download missing or updated artifacts (including container distributions).
+The cache does not include Docker images or build outputs.
+
 ## Set up in Jenkins
 
 The continuous integration pipeline requires that a credential with id `deors-docker-hub`
