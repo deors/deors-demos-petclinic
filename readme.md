@@ -50,10 +50,8 @@ from forks, so those scans run without a key and NVD updates can be much slower.
 
 The workflow restores the latest eligible Dependency-Check data cache and saves updated
 data after a successful scan. GitHub cache ref restrictions, expiration, and eviction
-also apply here; the first scan may need a full NVD download. Update the cache key version
-in the workflow when changing the Dependency-Check plugin version in `pom.xml`.
-The scan uses the POM's existing configuration, which does not fail the build based on
-the CVSS scores found.
+also apply here; the first scan may need a full NVD download. The scan uses the POM's
+existing configuration, which does not fail the build based on the CVSS scores found.
 
 ## Set up in Jenkins
 

@@ -29,9 +29,9 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: ~/.dependency-check-data
-        key: dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: dependency-check-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-
+          dependency-check-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Scan Maven dependencies
       env:
@@ -46,7 +46,7 @@ jobs:
       uses: actions/cache/save@v4
       with:
         path: ~/.dependency-check-data
-        key: dependency-check-10.0.4-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: dependency-check-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Upload Dependency-Check reports
       uses: actions/upload-artifact@v4.6.2
