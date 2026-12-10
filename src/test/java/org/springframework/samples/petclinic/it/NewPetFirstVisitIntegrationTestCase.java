@@ -16,7 +16,6 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.firefox.FirefoxOptions;
-import org.openqa.selenium.htmlunit.HtmlUnitDriver;
 import org.openqa.selenium.ie.InternetExplorerOptions;
 import org.openqa.selenium.opera.OperaOptions;
 import org.openqa.selenium.remote.RemoteWebDriver;
@@ -144,7 +143,7 @@ public class NewPetFirstVisitIntegrationTestCase {
         WebDriver driver = null;
 
         try {
-            driver = new HtmlUnitDriver(true);
+            driver = SeleniumIntegrationTestBase.createHtmlUnitDriver();
             testNewPetFirstVisit(driver, TARGET_SERVER_URL);
         } finally {
             if (driver != null) {
