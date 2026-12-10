@@ -280,6 +280,7 @@ jobs:
       if: ${{ !cancelled() && steps.image.outcome == 'success' }}
       uses: aquasecurity/trivy-action@v0.36.0
       with:
+        version: v0.77.0
         image-ref: petclinic-jetty
         format: json
         output: trivy-report.json
