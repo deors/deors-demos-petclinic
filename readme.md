@@ -41,6 +41,17 @@ their merge-ref caches cannot warm `master` or other pull requests. After a succ
 and Maven may still download missing or updated artifacts (including container distributions).
 The cache does not include Docker images or build outputs.
 
+CI also builds `Dockerfile.jetty` and runs the Selenium and JMeter tests against the
+Jetty container in parallel with the three Cargo server jobs. To run it locally:
+
+```sh
+./mvnw package -DskipTests
+docker build -f Dockerfile.jetty -t petclinic-jetty .
+docker run --rm -p 58080:8080 petclinic-jetty
+# In another terminal, once the application is ready:
+./mvnw verify -P selenium-tests,jmeter-tests
+```
+
 ## GitHub Actions dependency vulnerability scan
 
 The OWASP Dependency-Check workflow scans Maven dependencies, including transitive and
