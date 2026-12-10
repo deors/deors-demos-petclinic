@@ -49,7 +49,10 @@ for these tests locally, pass `-Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=809
 without a proxy host, the tests connect directly.
 
 CI also builds `Dockerfile.jetty` and runs the Selenium and JMeter tests against the
-Jetty container in parallel with the three Cargo server jobs. To run it locally:
+Jetty container in parallel with the three Cargo server jobs. It scans that image with
+Trivy and uploads the JSON report as `trivy-report`. ZAP alert-type counts and Trivy
+vulnerability counts by severity appear in their respective job summaries. Findings do
+not fail the job, but scan failures do. To run it locally:
 
 ```sh
 ./mvnw package -DskipTests
@@ -65,6 +68,8 @@ The OWASP Dependency-Check workflow scans Maven dependencies, including transiti
 test-scope dependencies, and uploads its reports as a workflow artifact. Add the NVD API
 key as the repository secret `NVD_API_KEY`. Secrets are not available to pull requests
 from forks, so those scans run without a key and NVD updates can be much slower.
+The job summary shows vulnerability counts by severity per dependency; reports are
+uploaded when available, including after a failed scan.
 The workflow disables the Sonatype OSS Index analyzer to avoid requiring its credentials;
 NVD analysis remains enabled, but OSS Index-specific findings are not included.
 

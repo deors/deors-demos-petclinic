@@ -94,8 +94,17 @@ jobs:
         key: maven-v1-${{ runner.os }}-${{ runner.arch }}-dependency-check-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Upload Dependency-Check reports
+      if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
+      id: upload-dependency-check
       uses: actions/upload-artifact@v4.6.2
       with:
         name: dependency-check-reports
         path: target/dependency-check-report.*
-        if-no-files-found: error
+        if-no-files-found: warn
+
+    - name: Summarize Dependency-Check findings
+      if: ${{ always() }}
+      env:
+        SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-dependency-check.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py Dependency-Check target/dependency-check-report.json "$SCAN_OUTCOME" dependency-check-reports "$REPORT_ARTIFACT_URL"

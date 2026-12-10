@@ -63,6 +63,7 @@ jobs:
       run: ./mvnw verify -P cargo-${{ matrix.server }},selenium-tests,jmeter-tests -Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=8090
 
     - name: Generate ZAP reports
+      id: zap-report
       if: ${{ always() && steps.zap.outcome == 'success' }}
       run: |
         for attempt in {1..60}; do
@@ -81,11 +82,20 @@ jobs:
 
     - name: Upload ZAP reports
       if: ${{ always() && steps.zap.outcome == 'success' }}
+      id: upload-zap
       uses: actions/upload-artifact@v4.6.2
       with:
         name: zap-reports-${{ matrix.server }}
         path: target/zap-reports/
         if-no-files-found: error
+
+    - name: Summarize ZAP findings
+      if: ${{ always() }}
+      env:
+        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
+        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-zap.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" "zap-reports-${{ matrix.server }}" "$REPORT_ARTIFACT_URL"
 
     - name: Remove ZAP proxy
       if: ${{ always() }}
@@ -155,9 +165,12 @@ jobs:
       id: package
       run: ./mvnw package -DskipTests
 
-    - name: Build and start Jetty container
+    - name: Build Jetty container
+      id: image
+      run: docker build -f Dockerfile.jetty -t petclinic-jetty .
+
+    - name: Start Jetty container
       run: |
-        docker build -f Dockerfile.jetty -t petclinic-jetty .
         docker run -d --name petclinic-jetty -p 58080:8080 petclinic-jetty
         for attempt in {1..60}; do
           if curl --fail --silent --output /dev/null --max-time 5 http://localhost:58080/petclinic/; then
@@ -187,6 +200,7 @@ jobs:
       run: ./mvnw verify -P selenium-tests,jmeter-tests -Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=8090
 
     - name: Generate ZAP reports
+      id: zap-report
       if: ${{ always() && steps.zap.outcome == 'success' }}
       run: |
         for attempt in {1..60}; do
@@ -205,11 +219,20 @@ jobs:
 
     - name: Upload ZAP reports
       if: ${{ always() && steps.zap.outcome == 'success' }}
+      id: upload-zap
       uses: actions/upload-artifact@v4.6.2
       with:
         name: zap-reports-docker
         path: target/zap-reports/
         if-no-files-found: error
+
+    - name: Summarize ZAP findings
+      if: ${{ always() }}
+      env:
+        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
+        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-zap.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" zap-reports-docker "$REPORT_ARTIFACT_URL"
 
     - name: Remove ZAP proxy
       if: ${{ always() }}
@@ -251,3 +274,30 @@ jobs:
           ~/.m2/repository
           ~/.m2/wrapper/dists
         key: maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Scan Jetty image with Trivy
+      id: trivy
+      if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+      uses: aquasecurity/trivy-action@v0.36.0
+      with:
+        image-ref: petclinic-jetty
+        format: json
+        output: trivy-report.json
+        scanners: vuln
+        exit-code: '0'
+
+    - name: Upload Trivy report
+      if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+      id: upload-trivy
+      uses: actions/upload-artifact@v4.6.2
+      with:
+        name: trivy-report
+        path: trivy-report.json
+        if-no-files-found: warn
+
+    - name: Summarize Trivy findings
+      if: ${{ always() }}
+      env:
+        SCAN_OUTCOME: ${{ steps.trivy.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-trivy.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py Trivy trivy-report.json "$SCAN_OUTCOME" trivy-report "$REPORT_ARTIFACT_URL"
