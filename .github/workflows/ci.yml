@@ -44,9 +44,55 @@ jobs:
     - name: Initialize Maven wrapper
       run: ./mvnw --version
 
+    - name: Start ZAP proxy
+      id: zap
+      run: |
+        docker run -d --name petclinic-zap --network host ghcr.io/zaproxy/zaproxy:2.17.1 \
+          zap.sh -daemon -host 127.0.0.1 -port 8090 -config api.disablekey=true
+        for attempt in {1..60}; do
+          if curl --noproxy '*' --fail --silent http://127.0.0.1:8090/JSON/core/view/version/ >/dev/null; then
+            exit 0
+          fi
+          sleep 2
+        done
+        docker logs petclinic-zap
+        exit 1
+
     - name: Maven Verify
       id: verify
-      run: ./mvnw verify -P cargo-${{ matrix.server }},selenium-tests,jmeter-tests
+      run: ./mvnw verify -P cargo-${{ matrix.server }},selenium-tests,jmeter-tests -Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=8090
+
+    - name: Generate ZAP reports
+      if: ${{ always() && steps.zap.outcome == 'success' }}
+      run: |
+        for attempt in {1..60}; do
+          remaining=$(curl --noproxy '*' -fsS http://127.0.0.1:8090/JSON/pscan/view/recordsToScan/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["recordsToScan"])')
+          if [ "$remaining" = 0 ]; then break; fi
+          sleep 2
+        done
+        mkdir -p target/zap-reports
+        curl --noproxy '*' -fsS http://127.0.0.1:8090/OTHER/core/other/htmlreport/ -o target/zap-reports/report.html
+        curl --noproxy '*' -fsS http://127.0.0.1:8090/OTHER/core/other/xmlreport/ -o target/zap-reports/report.xml
+        [ "$remaining" = 0 ] || { echo "ZAP passive scan did not finish"; exit 1; }
+        if [ "${{ steps.verify.outcome }}" = success ]; then
+          count=$(curl --noproxy '*' -fsS http://127.0.0.1:8090/JSON/core/view/numberOfMessages/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["numberOfMessages"])')
+          [ "$count" -gt 0 ] || { echo "ZAP did not receive any test traffic"; exit 1; }
+        fi
+
+    - name: Upload ZAP reports
+      if: ${{ always() && steps.zap.outcome == 'success' }}
+      uses: actions/upload-artifact@v4.6.2
+      with:
+        name: zap-reports-${{ matrix.server }}
+        path: target/zap-reports/
+        if-no-files-found: error
+
+    - name: Remove ZAP proxy
+      if: ${{ always() }}
+      run: |
+        if [ "$(docker ps -aq -f name=^/petclinic-zap$)" ]; then
+          docker rm -f petclinic-zap
+        fi
 
     - name: Remove incomplete Maven downloads
       id: prepare-cache
@@ -122,9 +168,55 @@ jobs:
         docker logs petclinic-jetty
         exit 1
 
+    - name: Start ZAP proxy
+      id: zap
+      run: |
+        docker run -d --name petclinic-zap --network host ghcr.io/zaproxy/zaproxy:2.17.1 \
+          zap.sh -daemon -host 127.0.0.1 -port 8090 -config api.disablekey=true
+        for attempt in {1..60}; do
+          if curl --noproxy '*' --fail --silent http://127.0.0.1:8090/JSON/core/view/version/ >/dev/null; then
+            exit 0
+          fi
+          sleep 2
+        done
+        docker logs petclinic-zap
+        exit 1
+
     - name: Maven Verify
       id: verify
-      run: ./mvnw verify -P selenium-tests,jmeter-tests
+      run: ./mvnw verify -P selenium-tests,jmeter-tests -Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=8090
+
+    - name: Generate ZAP reports
+      if: ${{ always() && steps.zap.outcome == 'success' }}
+      run: |
+        for attempt in {1..60}; do
+          remaining=$(curl --noproxy '*' -fsS http://127.0.0.1:8090/JSON/pscan/view/recordsToScan/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["recordsToScan"])')
+          if [ "$remaining" = 0 ]; then break; fi
+          sleep 2
+        done
+        mkdir -p target/zap-reports
+        curl --noproxy '*' -fsS http://127.0.0.1:8090/OTHER/core/other/htmlreport/ -o target/zap-reports/report.html
+        curl --noproxy '*' -fsS http://127.0.0.1:8090/OTHER/core/other/xmlreport/ -o target/zap-reports/report.xml
+        [ "$remaining" = 0 ] || { echo "ZAP passive scan did not finish"; exit 1; }
+        if [ "${{ steps.verify.outcome }}" = success ]; then
+          count=$(curl --noproxy '*' -fsS http://127.0.0.1:8090/JSON/core/view/numberOfMessages/ | python3 -c 'import json,sys; print(json.load(sys.stdin)["numberOfMessages"])')
+          [ "$count" -gt 0 ] || { echo "ZAP did not receive any test traffic"; exit 1; }
+        fi
+
+    - name: Upload ZAP reports
+      if: ${{ always() && steps.zap.outcome == 'success' }}
+      uses: actions/upload-artifact@v4.6.2
+      with:
+        name: zap-reports-docker
+        path: target/zap-reports/
+        if-no-files-found: error
+
+    - name: Remove ZAP proxy
+      if: ${{ always() }}
+      run: |
+        if [ "$(docker ps -aq -f name=^/petclinic-zap$)" ]; then
+          docker rm -f petclinic-zap
+        fi
 
     - name: Show container logs and stop
       if: ${{ always() }}

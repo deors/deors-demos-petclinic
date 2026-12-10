@@ -41,6 +41,13 @@ their merge-ref caches cannot warm `master` or other pull requests. After a succ
 and Maven may still download missing or updated artifacts (including container distributions).
 The cache does not include Docker images or build outputs.
 
+For each of the four deployment models, CI runs the HtmlUnit Selenium tests through an
+OWASP ZAP container and uploads HTML and XML passive-scan reports as `zap-reports-*`
+artifacts, even if verification fails. Findings do not change the build result. The proxy
+is limited to the runner's loopback interface and is removed after testing. To use a proxy
+for these tests locally, pass `-Dtest.proxy.host=127.0.0.1 -Dtest.proxy.port=8090` to Maven;
+without a proxy host, the tests connect directly.
+
 CI also builds `Dockerfile.jetty` and runs the Selenium and JMeter tests against the
 Jetty container in parallel with the three Cargo server jobs. To run it locally:
 
