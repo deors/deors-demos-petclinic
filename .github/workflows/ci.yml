@@ -89,7 +89,24 @@ jobs:
         java-version: '8'
         distribution: 'temurin'
 
+    - name: Restore Maven cache
+      id: maven-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-success-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-success-
+          maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-partial-
+
+    - name: Initialize Maven wrapper
+      run: ./mvnw --version
+
     - name: Package application
+      id: package
       run: ./mvnw package -DskipTests
 
     - name: Build and start Jetty container
@@ -106,6 +123,7 @@ jobs:
         exit 1
 
     - name: Maven Verify
+      id: verify
       run: ./mvnw verify -P selenium-tests,jmeter-tests
 
     - name: Show container logs and stop
@@ -115,3 +133,29 @@ jobs:
           docker logs petclinic-jetty
           docker rm -f petclinic-jetty
         fi
+
+    - name: Remove incomplete Maven downloads
+      id: prepare-cache
+      if: ${{ !cancelled() && (steps.package.outcome == 'success' || steps.package.outcome == 'failure' || steps.verify.outcome == 'success' || steps.verify.outcome == 'failure') && steps.maven-cache.outputs.cache-hit != 'true' }}
+      run: |
+        if [ -d "$HOME/.m2/repository" ]; then
+          find "$HOME/.m2/repository" -type f \( -name '*.lastUpdated' -o -name '*.part' -o -name '*.part.lock' \) -delete
+        fi
+
+    - name: Save successful Maven cache
+      if: ${{ success() && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: ${{ steps.maven-cache.outputs.cache-primary-key }}
+
+    - name: Save partial Maven cache
+      if: ${{ failure() && (steps.package.outcome == 'failure' || steps.verify.outcome == 'failure') && steps.prepare-cache.outcome == 'success' }}
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v1-${{ runner.os }}-${{ runner.arch }}-docker-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
