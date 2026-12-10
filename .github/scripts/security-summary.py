@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 
-scanner, report_path, outcome, artifact = sys.argv[1:]
+scanner, report_path, outcome, artifact, artifact_url = sys.argv[1:]
 counts = Counter()
 error = None
 
@@ -54,4 +54,7 @@ with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         for severity in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL", "UNKNOWN"):
             summary.write(f"| {severity.title()} | {counts[severity]} |\n")
         summary.write("\n")
-    summary.write(f"Full report artifact, when available: `{artifact}`.\n")
+    if artifact_url:
+        summary.write(f"Full report: [{artifact}]({artifact_url}).\n")
+    else:
+        summary.write("Full report artifact was not uploaded.\n")

@@ -80,21 +80,22 @@ jobs:
           [ "$count" -gt 0 ] || { echo "ZAP did not receive any test traffic"; exit 1; }
         fi
 
-    - name: Summarize ZAP findings
-      if: ${{ always() }}
-      env:
-        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
-        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
-        REPORT_ARTIFACT: zap-reports-${{ matrix.server }}
-      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" "$REPORT_ARTIFACT"
-
     - name: Upload ZAP reports
       if: ${{ always() && steps.zap.outcome == 'success' }}
+      id: upload-zap
       uses: actions/upload-artifact@v4.6.2
       with:
         name: zap-reports-${{ matrix.server }}
         path: target/zap-reports/
         if-no-files-found: error
+
+    - name: Summarize ZAP findings
+      if: ${{ always() }}
+      env:
+        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
+        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-zap.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" "zap-reports-${{ matrix.server }}" "$REPORT_ARTIFACT_URL"
 
     - name: Remove ZAP proxy
       if: ${{ always() }}
@@ -216,20 +217,22 @@ jobs:
           [ "$count" -gt 0 ] || { echo "ZAP did not receive any test traffic"; exit 1; }
         fi
 
-    - name: Summarize ZAP findings
-      if: ${{ always() }}
-      env:
-        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
-        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
-      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" zap-reports-docker
-
     - name: Upload ZAP reports
       if: ${{ always() && steps.zap.outcome == 'success' }}
+      id: upload-zap
       uses: actions/upload-artifact@v4.6.2
       with:
         name: zap-reports-docker
         path: target/zap-reports/
         if-no-files-found: error
+
+    - name: Summarize ZAP findings
+      if: ${{ always() }}
+      env:
+        REPORT_OUTCOME: ${{ steps.zap-report.outcome }}
+        VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-zap.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py ZAP target/zap-reports/report.xml "$REPORT_OUTCOME" zap-reports-docker "$REPORT_ARTIFACT_URL"
 
     - name: Remove ZAP proxy
       if: ${{ always() }}
@@ -283,16 +286,18 @@ jobs:
         scanners: vuln
         exit-code: '0'
 
-    - name: Summarize Trivy findings
-      if: ${{ always() }}
-      env:
-        SCAN_OUTCOME: ${{ steps.trivy.outcome }}
-      run: python3 .github/scripts/security-summary.py Trivy trivy-report.json "$SCAN_OUTCOME" trivy-report
-
     - name: Upload Trivy report
       if: ${{ !cancelled() && steps.trivy.outcome != 'skipped' }}
+      id: upload-trivy
       uses: actions/upload-artifact@v4.6.2
       with:
         name: trivy-report
         path: trivy-report.json
         if-no-files-found: warn
+
+    - name: Summarize Trivy findings
+      if: ${{ always() }}
+      env:
+        SCAN_OUTCOME: ${{ steps.trivy.outcome }}
+        REPORT_ARTIFACT_URL: ${{ steps.upload-trivy.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py Trivy trivy-report.json "$SCAN_OUTCOME" trivy-report "$REPORT_ARTIFACT_URL"

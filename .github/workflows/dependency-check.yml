@@ -95,6 +95,7 @@ jobs:
 
     - name: Upload Dependency-Check reports
       if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
+      id: upload-dependency-check
       uses: actions/upload-artifact@v4.6.2
       with:
         name: dependency-check-reports
@@ -105,4 +106,5 @@ jobs:
       if: ${{ always() }}
       env:
         SCAN_OUTCOME: ${{ steps.scan.outcome }}
-      run: python3 .github/scripts/security-summary.py Dependency-Check target/dependency-check-report.json "$SCAN_OUTCOME" dependency-check-reports
+        REPORT_ARTIFACT_URL: ${{ steps.upload-dependency-check.outputs.artifact-url }}
+      run: python3 .github/scripts/security-summary.py Dependency-Check target/dependency-check-report.json "$SCAN_OUTCOME" dependency-check-reports "$REPORT_ARTIFACT_URL"
