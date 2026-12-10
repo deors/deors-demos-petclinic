@@ -1,6 +1,7 @@
 package org.springframework.samples.petclinic.it;
 
 import org.junit.BeforeClass;
+import org.openqa.selenium.htmlunit.HtmlUnitDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,6 +24,15 @@ public class SeleniumIntegrationTestBase {
     protected static String TARGET_SERVER_URL;
 
     public static int TIMEOUT;
+
+    protected static HtmlUnitDriver createHtmlUnitDriver() {
+        HtmlUnitDriver driver = new HtmlUnitDriver(true);
+        String proxyHost = System.getProperty("test.proxy.host");
+        if (proxyHost != null && !proxyHost.isEmpty()) {
+            driver.setProxy(proxyHost, Integer.parseInt(System.getProperty("test.proxy.port", "8090")));
+        }
+        return driver;
+    }
 
     @BeforeClass
     public static void initEnvironment() {
