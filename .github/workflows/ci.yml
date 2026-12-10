@@ -1,5 +1,5 @@
 name: CI
-description: This workflow runs a Maven verify process with Selenium and JMeter tests with the application hosted in Jetty, Tomcat and WildFly.
+description: This workflow runs Maven verification with Selenium and JMeter tests on Jetty, Tomcat, WildFly, and Docker.
 
 on:
   workflow_dispatch:
@@ -73,3 +73,43 @@ jobs:
           ~/.m2/repository
           ~/.m2/wrapper/dists
         key: maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.server }}-partial-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  ci-docker:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 8
+      uses: actions/setup-java@v4
+      with:
+        java-version: '8'
+        distribution: 'temurin'
+
+    - name: Package application
+      run: ./mvnw package -DskipTests
+
+    - name: Build and start Jetty container
+      run: |
+        docker build -f Dockerfile.jetty -t petclinic-jetty .
+        docker run -d --name petclinic-jetty -p 58080:8080 petclinic-jetty
+        for attempt in {1..60}; do
+          if curl --fail --silent --output /dev/null --max-time 5 http://localhost:58080/petclinic/; then
+            exit 0
+          fi
+          sleep 2
+        done
+        docker logs petclinic-jetty
+        exit 1
+
+    - name: Maven Verify
+      run: ./mvnw verify -P selenium-tests,jmeter-tests
+
+    - name: Show container logs and stop
+      if: ${{ always() }}
+      run: |
+        if [ "$(docker ps -aq -f name=^/petclinic-jetty$)" ]; then
+          docker logs petclinic-jetty
+          docker rm -f petclinic-jetty
+        fi

@@ -1,0 +1,2 @@
+FROM jetty:9.4.57-jdk8-eclipse-temurin
+COPY target/petclinic.war /var/lib/jetty/webapps/petclinic.war
