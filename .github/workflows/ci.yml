@@ -168,6 +168,9 @@ jobs:
         docker logs petclinic-jetty
         exit 1
 
+    - name: Scan Jetty image with Trivy 0.77.0
+      run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image petclinic-jetty
+
     - name: Start ZAP proxy
       id: zap
       run: |
